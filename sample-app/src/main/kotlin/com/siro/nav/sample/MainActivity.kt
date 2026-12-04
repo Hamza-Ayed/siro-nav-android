@@ -11,7 +11,6 @@ import com.siro.nav.billing.NavFareConfig
 import com.siro.nav.engine.NavRouteSimulator
 import com.siro.nav.models.NavConfig
 import com.siro.nav.models.NavPoint
-import com.siro.nav.services.RoutingClient
 import com.siro.nav.view.SiroNavView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -39,7 +38,8 @@ class MainActivity : AppCompatActivity() {
         navView.showFareMetrics = true      // Developer toggle for fare subpanel
 
         val config = NavConfig(
-            apiKey = "siro_live_commercial_eval_key",
+            // A fake key here made Siro answer 401 and the old client fell back to public OSRM.
+            apiKey = BuildConfig.SIRO_API_KEY,
             baseUrl = "https://map-saas.intaleqapp.com/api"
         )
         navController = SiroNavController(context = this, config = config)
@@ -64,14 +64,6 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             try {
-                val routingClient = RoutingClient(navController.config)
-                val liveRoute = routingClient.getRoute(origin, destination, navView.locale)
-
-                controlPanel.visibility = View.GONE
-                navView.visibility = View.VISIBLE
-                btnStartNav.isEnabled = true
-                btnStartNav.text = "بدء الرحلة التجريبية (Simulated Nav)"
-
                 // Developer custom tariff rules (Dynamic currency & custom perKm / perMinute)
                 val fare = NavFareConfig(
                     baseFare = 0.50,            // Base starting price
@@ -81,8 +73,13 @@ class MainActivity : AppCompatActivity() {
                     waitingSpeedKmh = 5.0
                 )
 
-                navController.startNavigation(route = liveRoute, fare = fare)
+                val liveRoute = navController.navigate(origin, destination, fare = fare)
                 navView.setRoute(liveRoute)
+
+                controlPanel.visibility = View.GONE
+                navView.visibility = View.VISIBLE
+                btnStartNav.isEnabled = true
+                btnStartNav.text = "بدء الرحلة التجريبية (Simulated Nav)"
 
                 // Smooth simulation driving with heading
                 val simulator = NavRouteSimulator(liveRoute, speedKmh = 45.0)

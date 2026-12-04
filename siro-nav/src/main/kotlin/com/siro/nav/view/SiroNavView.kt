@@ -18,9 +18,11 @@ import com.siro.nav.SiroNavController
 import com.siro.nav.SiroNavListener
 import com.siro.nav.billing.NavTripTotals
 import com.siro.nav.engine.NavEvent
+import com.siro.nav.models.NavPoint
 import com.siro.nav.models.NavRoute
 import com.siro.nav.models.SpeedCamera
 import org.json.JSONArray
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -144,7 +146,13 @@ class SiroNavView @JvmOverloads constructor(
                         zoom: 18.2,
                         pitch: 50.0,
                         bearing: 0,
-                        attributionControl: false
+                        attributionControl: false,
+                        transformRequest: function (url) {
+                            if (window.SIRO_KEY && /^https:\/\/[^\/]*intaleqapp\.com\//.test(url) && url.indexOf('key=') < 0) {
+                                return { url: url + (url.indexOf('?') < 0 ? '?' : '&') + 'key=' + encodeURIComponent(window.SIRO_KEY) };
+                            }
+                            return { url: url };
+                        }
                     });
 
                     var vehicleMarker = null;
@@ -508,6 +516,8 @@ class SiroNavView @JvmOverloads constructor(
     fun bindController(controller: SiroNavController) {
         this.activeController = controller
         controller.listener = this
+        // Place layers on tiles.intaleqapp.com need the key (WebViews are browsers to the tile gate).
+        evaluateJs("window.SIRO_KEY = ${JSONObject.quote(controller.config.apiKey)};")
         controller.activeRoute?.let { setRoute(it) }
     }
 
@@ -537,10 +547,17 @@ class SiroNavView @JvmOverloads constructor(
             } else {
                 streetLabel.visibility = GONE
             }
+            // GraphHopper signs from Siro (before 2026-12-04 only ±1 and -98 had an arrow).
             maneuverIcon.text = when (instruction.maneuverType) {
-                1 -> "↱"
-                -1 -> "↰"
-                -98 -> "⮌"
+                1 -> "↗"
+                -1 -> "↖"
+                2, 3 -> "↱"
+                -2, -3 -> "↰"
+                7 -> "⇗"
+                -7 -> "⇖"
+                8, -8, -98 -> "⮌"
+                6, -6 -> "⟳"
+                4 -> "⚑"
                 else -> "↑"
             }
         }
@@ -575,13 +592,6 @@ class SiroNavView @JvmOverloads constructor(
                 if (km >= 1.0) String.format("%.1f km remaining", km) else "${progress.remainingDistanceMeters.toInt()} m remaining"
             }
 
-            // Real Heading & Dynamic Speed-based Zoom Position Update
-            updateVehicle(
-                progress.snappedPosition.latitude,
-                progress.snappedPosition.longitude,
-                progress.snappedPosition.heading,
-                progress.currentSpeedKmh
-            )
 
             // Dynamic Developer Tariff Metrics: [انطلاق الرحلة | المسافة | الأجرة]
             if (showFareMetrics) {
@@ -600,6 +610,13 @@ class SiroNavView @JvmOverloads constructor(
                 fareMetricsContainer.visibility = GONE
             }
         }
+    }
+
+    override fun onRerouted(route: NavRoute) = setRoute(route)
+
+    /** Every fix, on or off the route (progress events stop while off it). */
+    override fun onVehicleMoved(position: NavPoint) {
+        updateVehicle(position.latitude, position.longitude, position.heading, position.speedKmh)
     }
 
     override fun onSpeedExceeded(currentSpeed: Double, speedLimit: Double) {}
