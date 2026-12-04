@@ -78,9 +78,21 @@ val fareConfig = NavFareConfig(
     waitingSpeedKmh = 5.0
 )
 
-// Start turn-by-turn navigation
-navController.startNavigation(route = activeRoute, fare = fareConfig)
+// Fetch the route from Siro Maps (up to 3 stops) and start guidance.
+// Leaving the route fetches a new one automatically, through the stops not reached yet.
+lifecycleScope.launch {
+    try {
+        navController.navigate(origin, destination, waypoints = listOf(stop), fare = fareConfig)
+    } catch (e: NavRouteException) {
+        // e.code: ERR_UNAUTHORIZED_API_KEY, ERR_OUT_OF_COVERAGE, ERR_ROUTE_TIMEOUT, ERR_NETWORK ...
+        // e.message is Arabic and safe to show to the driver.
+    }
+}
 ```
+
+Routes come only from Siro Maps. Version 0.1 fell back to the public OSRM demo server when a
+Siro request failed; that fallback is gone, and errors surface as `NavRouteException`.
+The sample app reads its key from `siro.apiKey=...` in `local.properties` (not committed).
 
 ### 2. Embed Navigation View in XML Layout
 

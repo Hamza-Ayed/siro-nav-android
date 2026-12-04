@@ -1,7 +1,14 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// The key stays out of git: put `siro.apiKey=...` in local.properties (git-ignored).
+val siroKey: String = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}.getProperty("siro.apiKey", "")
 
 android {
     namespace = "com.siro.nav.sample"
@@ -13,6 +20,10 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "SIRO_API_KEY", "\"$siroKey\"")
+    }
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
